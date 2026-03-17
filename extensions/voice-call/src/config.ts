@@ -365,6 +365,27 @@ export const VoiceCallConfigSchema = z
 
     /** Timeout for response generation in ms (default 30s) */
     responseTimeoutMs: z.number().int().positive().default(30000),
+
+    /** Sleep mode configuration — lets the bot go quiet until woken */
+    sleepMode: z
+      .object({
+        /** Enable keyword-based sleep/wake detection */
+        enabled: z.boolean().default(false),
+        /** Phrases that wake the bot (case-insensitive substring match) */
+        wakeWords: z
+          .array(z.string())
+          .default(["jarvis", "hey jarvis", "wake up", "are you there"]),
+        /** Phrases that put the bot to sleep (case-insensitive substring match) */
+        sleepWords: z
+          .array(z.string())
+          .default(["sleep", "go to sleep", "sleep mode", "shhh", "shut up", "be quiet"]),
+        /** Message to speak when woken (defaults to a short acknowledgement) */
+        wakeMessage: z.string().optional(),
+        /** Message to speak when going to sleep (defaults to a short acknowledgement) */
+        sleepMessage: z.string().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

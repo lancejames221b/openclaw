@@ -161,6 +161,8 @@ export const CallRecordSchema = z.object({
   transcript: z.array(TranscriptEntrySchema).default([]),
   processedEventIds: z.array(z.string()).default([]),
   metadata: z.record(z.string(), z.unknown()).optional(),
+  /** Whether the call is in sleep (muted/quiet) mode — bot ignores input until woken */
+  sleepMode: z.boolean().default(false),
 });
 export type CallRecord = z.infer<typeof CallRecordSchema>;
 
@@ -268,5 +270,11 @@ export type SpeakToUserToolResult = {
 
 export type EndCallToolResult = {
   success: boolean;
+  error?: string;
+};
+
+export type SleepModeToolResult = {
+  success: boolean;
+  sleepMode?: boolean;
   error?: string;
 };
