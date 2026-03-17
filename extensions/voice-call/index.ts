@@ -103,6 +103,11 @@ const voiceCallConfigSchema = {
     responseModel: { label: "Response Model", advanced: true },
     responseSystemPrompt: { label: "Response System Prompt", advanced: true },
     responseTimeoutMs: { label: "Response Timeout (ms)", advanced: true },
+    "sleepMode.enabled": { label: "Enable Sleep Mode", advanced: true },
+    "sleepMode.wakeWords": { label: "Wake Words", advanced: true },
+    "sleepMode.sleepWords": { label: "Sleep Words", advanced: true },
+    "sleepMode.wakeMessage": { label: "Wake Acknowledgement", advanced: true },
+    "sleepMode.sleepMessage": { label: "Sleep Acknowledgement", advanced: true },
   },
 };
 
@@ -130,6 +135,11 @@ const VoiceCallToolSchema = Type.Union([
   Type.Object({
     action: Type.Literal("get_status"),
     callId: Type.String({ description: "Call ID" }),
+  }),
+  Type.Object({
+    action: Type.Literal("sleep_mode"),
+    callId: Type.String({ description: "Call ID" }),
+    enable: Type.Boolean({ description: "true to enter sleep mode, false to wake" }),
   }),
   Type.Object({
     mode: Type.Optional(Type.Union([Type.Literal("call"), Type.Literal("status")])),
@@ -408,6 +418,18 @@ const voiceCallPlugin = {
                 const call =
                   rt.manager.getCall(callId) || rt.manager.getCallByProviderCallId(callId);
                 return json(call ? { found: true, call } : { found: false });
+              }
+              case "sleep_mode": {
+                const callId = String(params.callId || "").trim();
+                if (!callId) {
+                  throw new Error("callId required");
+                }
+                const enable = Boolean(params.enable);
+                const result = rt.manager.setSleepMode(callId, enable);
+                if (!result.success) {
+                  throw new Error(result.error || "sleep_mode failed");
+                }
+                return json({ success: true, sleepMode: enable });
               }
             }
           }

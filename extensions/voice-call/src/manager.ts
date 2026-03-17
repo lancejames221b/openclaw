@@ -458,6 +458,28 @@ export class CallManager {
   }
 
   /**
+   * Enable or disable sleep mode for a call.
+   * In sleep mode the bot ignores incoming speech until it is woken.
+   */
+  setSleepMode(callId: CallId, enable: boolean): { success: boolean; error?: string } {
+    const call = this.activeCalls.get(callId);
+    if (!call) {
+      return { success: false, error: "Call not found" };
+    }
+    call.sleepMode = enable;
+    this.persistCallRecord(call);
+    console.log(`[voice-call] Sleep mode ${enable ? "enabled" : "disabled"} for call ${callId}`);
+    return { success: true };
+  }
+
+  /**
+   * Return true if the given call is currently in sleep mode.
+   */
+  isSleeping(callId: CallId): boolean {
+    return this.activeCalls.get(callId)?.sleepMode ?? false;
+  }
+
+  /**
    * Check if an inbound call should be accepted based on policy.
    */
   private shouldAcceptInbound(from: string | undefined): boolean {

@@ -284,6 +284,10 @@ export class VoiceCallWebhookServer {
   /**
    * Handle auto-response for inbound calls using the agent system.
    * Supports tool calling for richer voice interactions.
+   *
+   * If sleep mode is enabled for the call, the bot will silently ignore
+   * incoming speech unless a wake-word is detected.  If a sleep-word is
+   * detected on an active call, the bot will enter sleep mode and acknowledge.
    */
   private async handleInboundResponse(callId: string, userMessage: string): Promise<void> {
     console.log(`[voice-call] Auto-responding to inbound call ${callId}: "${userMessage}"`);
@@ -294,6 +298,39 @@ export class VoiceCallWebhookServer {
       console.warn(`[voice-call] Call ${callId} not found for auto-response`);
       return;
     }
+
+    // -----------------------------------------------------------------------
+    // Sleep / wake classification (keyword-based, zero latency)
+    // -----------------------------------------------------------------------
+    if (this.config.sleepMode?.enabled) {
+      const { classifySleepIntent } = await import("./sleep-classifier.js");
+      const sleepCfg = this.config.sleepMode;
+
+      if (this.manager.isSleeping(callId)) {
+        // Bot is sleeping — only respond to wake words
+        const intent = classifySleepIntent(userMessage, sleepCfg);
+        if (intent === "wake") {
+          this.manager.setSleepMode(callId, false);
+          const wakeMsg = sleepCfg.wakeMessage ?? "I'm here. How can I help?";
+          console.log(`[voice-call] Wake word detected for call ${callId}; resuming`);
+          await this.manager.speak(callId, wakeMsg);
+        } else {
+          console.log(`[voice-call] Call ${callId} is in sleep mode; ignoring: "${userMessage}"`);
+        }
+        return;
+      }
+
+      // Bot is awake — check for sleep command before generating a full response
+      const intent = classifySleepIntent(userMessage, sleepCfg);
+      if (intent === "sleep") {
+        this.manager.setSleepMode(callId, true);
+        const sleepMsg = sleepCfg.sleepMessage ?? "Going quiet. Say my name when you need me.";
+        console.log(`[voice-call] Sleep word detected for call ${callId}; entering sleep mode`);
+        await this.manager.speak(callId, sleepMsg);
+        return;
+      }
+    }
+    // -----------------------------------------------------------------------
 
     if (!this.coreConfig) {
       console.warn("[voice-call] Core config missing; skipping auto-response");
